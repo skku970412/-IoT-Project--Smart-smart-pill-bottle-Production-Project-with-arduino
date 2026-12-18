@@ -1,22 +1,39 @@
 # Smart Pillbox · 스마트 약통
 
-요일별 복약 설정을 Firebase에 저장하고, ESP8266에서 현재 시각과 사용자의 접근 여부를 확인해 해당 칸의 LED를 켜는 IoT 팀 프로젝트입니다.
+세 개의 약통 중 어느 칸을 사용할지 앱에서 설정하고, ESP8266이 Firebase에서 설정을 읽어 부저와 LED로 안내하는 IoT 팀 프로젝트입니다.
 
 [프로젝트 보고서](smart%20pill%20box.pdf) · [개발 계획서](smart%20pilll%20bottle%20project%20development%20plan.pdf)
 
-## 동작 과정
+## 1. 앱의 선택이 LED로 바뀌는 과정
 
-1. 앱에서 세 칸의 선택 상태를 3비트 값으로 묶어 Firebase에 저장합니다.
-2. 보드는 NTP에서 현재 시각을 읽고 요일에 맞는 설정을 가져옵니다.
-3. 설정 시각에 초음파 센서가 30 cm 안쪽의 접근을 감지하면 선택한 LED를 켭니다. 사용자가 멀어지면 LED를 끕니다.
+앱은 A·B·C 세 칸의 선택 상태를 0~7 사이의 정수로 저장합니다. 보드는 요일에 맞는 설정을 가져와 각 비트를 `control[0]`, `control[1]`, `control[2]`로 나눕니다.
 
-설계 문서에는 약통 개폐 목표도 포함되어 있습니다. 공개된 스케치로 확인할 수 있는 동작은 거리 감지와 LED 제어이며, 접근 기록만으로 복약 여부를 판단할 수 없습니다.
+| 저장값 | A | B | C | 의미 |
+| ---: | --- | --- | --- | --- |
+| 0 | 꺼짐 | 꺼짐 | 꺼짐 | 선택 없음 |
+| 1 | 켜짐 | 꺼짐 | 꺼짐 | A 선택 |
+| 5 | 켜짐 | 꺼짐 | 켜짐 | A와 C 선택 |
+| 7 | 켜짐 | 켜짐 | 켜짐 | 세 칸 모두 선택 |
 
-## 보드에서 확인하기
+## 2. 시각과 거리 조건
 
-`Smartpill_iot.ino`를 열고 ESP8266용 Arduino 환경에 `FirebaseESP8266`과 `NTPClient`를 준비합니다. 로컬에서 별도의 테스트용 네트워크와 Firebase 환경을 설정한 뒤 직렬 모니터를 **9600 baud**로 열어 시각, 세 칸의 제어값, 거리 순으로 확인하세요. 실제 인증 정보가 들어간 설정은 저장소에 커밋하지 마세요.
+`Smartpill_iot.ino`는 NTP로 시각을 맞추고 초음파 센서로 접근을 감지합니다.
 
-## 개발 팀
+| 입력 조건 | 현재 펌웨어에서 관찰할 동작 |
+| --- | --- |
+| 설정 시각과 현재 시각이 같음 | 부저를 울립니다. |
+| 감지 거리 30 cm 미만 | 선택된 칸의 LED를 켜고 접근 상태를 기록합니다. |
+| 감지 거리 30 cm 이상 | LED를 끄고 이탈 상태를 기록합니다. |
+
+**구현상의 한계** — 시간 비교문의 두 분기 모두 `timeis_ok`를 1로 설정합니다. 따라서 설정 시각 밖에서도 가까이 다가가면 LED가 켜질 수 있습니다. 접근 상태만으로 실제 복약 여부를 확인할 수는 없습니다. 기구 개폐 목표는 개발 계획서에 정리되어 있습니다.
+
+## 3. 보드에서 동작 확인
+
+1. ESP8266용 Arduino 환경에 `FirebaseESP8266`과 `NTPClient`를 설치합니다. 별도 테스트 네트워크와 데이터베이스를 사용하고 인증 정보는 공개 저장소에 올리지 않습니다.
+2. 직렬 모니터를 9600 baud로 열고 현재 시각과 A·B·C 선택값을 확인합니다.
+3. 시험값 5를 설정하고 30 cm 전후에서 A·C 표시가 바뀌는지 확인합니다. 예약 시각 안팎에서 같은 동작을 반복해 시간 조건도 검사합니다.
+
+## 4. 팀원과 역할
 
 | 이름 | 역할 | 대학 | 학과 |
 |------|------|------|------|
@@ -29,9 +46,9 @@
 <details>
 <summary>English overview and team credits</summary>
 
-The ESP8266 reads a three-channel schedule from Firebase and checks the time using NTP. At the scheduled time, a nearby user triggers the selected LEDs. The firmware uses distance as a proximity signal. It cannot establish whether someone took a dose.
+The ESP8266 reads three compartment flags from Firebase. A matching time triggers the buzzer. Both branches of the current time check set the LED permission flag, so proximity can also trigger the selected LEDs outside the scheduled time. The sensor records proximity only.
 
-## Development Team
+### Development Team
 
 | Name | Role | Univ | Dept |
 |------|------|------|------|
